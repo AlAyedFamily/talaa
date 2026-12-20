@@ -224,7 +224,7 @@ const CROSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const TABS=[["home","الطلعة"],["events","الفعاليات"],["items","المساهمات"],["rsvp","الحضور"],["rides","المواصلات"],["roles","المهام"]];
 
 /* ---------- state ---------- */
-const S={status:"loading",trips:[],tid:"",info:null,items:[],rides:[],riders:[],vols:[],rsvp:{},rsvpD:{},guests:[],events:[],tab:"home",filter:"all",me:store.get("tala3a-name"),canWrite:true,canEdit:false};
+const S={sortOn:{},status:"loading",trips:[],tid:"",info:null,items:[],rides:[],riders:[],vols:[],rsvp:{},rsvpD:{},guests:[],events:[],tab:"home",filter:"all",me:store.get("tala3a-name"),canWrite:true,canEdit:false};
 let db=null,unsubs=[],raf=0,tripSig="";
 const base=()=>"trips/"+S.tid;
 
@@ -474,14 +474,14 @@ function viewRsvp(){
 }
 
 function viewRides(){
-  const cars=S.rides.slice().sort((a,b)=>(a.o??a.createdAt??0)-(b.o??b.createdAt??0));
-  let h=`<div class="card"><h2>المواصلات</h2><p style="color:var(--muted);font-size:.92rem">سجّل سيارتك لو بتسوق، أو اركب مع واحد من السواقين.</p><p style="margin-top:12px"><button class="btn" data-act="add-ride" type="button">أضف سيارتي</button></p></div>`;
+  const cars=ridesSorted();
+  let h=`<div class="card"><h2>المواصلات</h2><p style="color:var(--muted);font-size:.92rem">سجّل سيارتك لو بتسوق، أو اركب مع واحد من السواقين.</p><p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="add-ride" type="button">أضف سيارتي</button><button class="btn ghost" data-act="toggle-sort" data-k="rides" type="button">${S.sortOn.rides?"تم الترتيب":"عدّل الترتيب"}</button></p></div>`;
   if(!cars.length)h+='<p class="empty">ما فيه سيارات مسجلة.</p>';
-  for(const c of cars){
+  for(const [ci,c] of cars.entries()){
     const riders=S.riders.filter(r=>r.ride===c.id);
     const seats=parseInt(c.seats)||0;const full=seats&&riders.length>=seats;
     const inThis=S.me&&riders.some(r=>r.name===S.me);
-    h+=`<div class="car"><div class="car-h"><b>${esc(c.car||"سيارة")}</b><span class="chip ${c.going?"ok":""}">${c.going?CHECK+"ذهاب مؤكد":"ما تأكد"}</span></div>
+    h+=`<div class="car">${S.sortOn.rides?ordBtns("rides",c.id,ci,cars.length):""}<div class="car-h"><b>${esc(c.car||"سيارة")}</b><span class="chip ${c.going?"ok":""}">${c.going?CHECK+"ذهاب مؤكد":"ما تأكد"}</span></div>
       <div class="meta">${c.driver?"السائق: "+esc(c.driver):"بدون سائق للحين"}${c.depart?" · انطلاق "+esc(c.depart):""}${c.back?" · رجوع "+esc(c.back):""}${seats?` · ${num(riders.length)} من ${num(seats)} مقاعد`:""}</div>
       ${riders.length?`<div class="chips">${riders.map(r=>`<span class="chip ${r.name===S.me?"me":""}">${esc(r.name)}${(r.name===S.me||S.canEdit)?`<button type="button" data-act="unride" data-id="${esc(r.id)}" aria-label="شيل ${esc(r.name)}">×</button>`:""}</span>`).join("")}</div>`:""}
       <div class="acts">${!c.driver?`<button class="btn small" type="button" data-act="drive" data-id="${esc(c.id)}">أنا السواق</button>`:""}
@@ -508,12 +508,29 @@ function viewRoles(){
 const fmtT=t=>{if(!t)return"";const[h,m]=t.split(":").map(Number);if(isNaN(h))return"";return (h%12||12)+(m?":"+String(m).padStart(2,"0"):"")+" "+(h>=12?"م":"ص")};
 const evTime=e=>e.time?fmtT(e.time)+(e.endTime?" - "+fmtT(e.endTime):""):"";
 const tKey=t=>{if(!t)return 99999;const[h,m]=t.split(":").map(Number);return((h<8?h+24:h)*60)+m};
-const sortedEvents=()=>S.events.slice().sort((a,b)=>tKey(a.time)-tKey(b.time)||(a.createdAt||0)-(b.createdAt||0));
+const sortedEvents=()=>{
+  const manual=S.events.some(e=>typeof e.o==="number");
+  const ok=e=>typeof e.o==="number"?e.o:1e12+(e.createdAt||0);
+  return S.events.slice().sort((a,b)=>manual?ok(a)-ok(b):tKey(a.time)-tKey(b.time)||(a.createdAt||0)-(b.createdAt||0));
+};
+const ridesSorted=()=>S.rides.slice().sort((a,b)=>(a.o??a.createdAt??0)-(b.o??b.createdAt??0));
+function ordBtns(k,id,i,n){
+  const b=(d,t,cls)=>`<button class="btn ${cls} small" type="button" data-act="ord" data-k="${k}" data-id="${esc(id)}" data-d="${d}" ${(d==="down"?i===n-1:i===0)?"disabled":""}>${t}</button>`;
+  return `<div class="chips" style="margin-bottom:10px">${b("up","▲ فوق","")}${b("down","▼ تحت","")}${b("top","⤒ الأول","ghost")}</div>`;
+}
+async function moveOrder(k,id,d){
+  const list=k==="events"?sortedEvents():ridesSorted();
+  const i=list.findIndex(x=>x.id===id);if(i<0)return;
+  const j=d==="top"?0:d==="up"?i-1:i+1;if(j<0||j>=list.length||j===i)return;
+  const arr=list.slice();const [m]=arr.splice(i,1);arr.splice(j,0,m);
+  const ws=[];arr.forEach((x,n)=>{if(x.o!==n*10)ws.push({op:"update",coll:base()+"/"+k,id:x.id,data:{o:n*10}})});
+  if(ws.length)await w(()=>db.batch(ws));
+}
 function viewEvents(){
   const evs=sortedEvents();
-  let h=`<div class="card"><h2>الفعاليات</h2><p style="color:var(--muted);font-size:.92rem">أضيفوا فعالية بوقتها ومكانها ومن يقدمها وإيش محتواها. أي أحد يقدر يضيف أو يعدّل.</p><p style="margin-top:12px"><button class="btn" data-act="add-event" type="button">أضف فعالية</button></p></div>`;
+  let h=`<div class="card"><h2>الفعاليات</h2><p style="color:var(--muted);font-size:.92rem">أضيفوا فعالية بوقتها ومكانها ومن يقدمها وإيش محتواها. أي أحد يقدر يضيف أو يعدّل.</p><p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="add-event" type="button">أضف فعالية</button><button class="btn ghost" data-act="toggle-sort" data-k="events" type="button">${S.sortOn.events?"تم الترتيب":"عدّل الترتيب"}</button>${S.sortOn.events?'<button class="btn ghost" data-act="ev-bytime" type="button">رتّبها حسب الوقت</button>':""}</p></div>`;
   if(!evs.length)return h+'<p class="empty">ما فيه فعاليات للحين.</p>';
-  h+=evs.map(e=>`<div class="ev" data-act="edit-event" data-id="${esc(e.id)}"><div class="ev-t">${esc(evTime(e)||"بدون وقت")}</div><div class="ev-b"><b>${esc(e.title)}</b>
+  h+=evs.map((e,i)=>`<div class="ev" data-act="edit-event" data-id="${esc(e.id)}"><div class="ev-t">${esc(evTime(e)||"بدون وقت")}</div><div class="ev-b">${S.sortOn.events?ordBtns("events",e.id,i,evs.length):""}<b>${esc(e.title)}</b>
     ${e.place?`<div class="sub">المكان: ${esc(e.place)}</div>`:""}
     <div class="sub">${e.host?"يقدمها: "+esc(e.host):"ما أحد يقدمها للحين"}</div>
     ${e.desc?`<p class="ev-d">${esc(e.desc)}</p>`:""}
@@ -787,6 +804,9 @@ document.addEventListener("click",async e=>{
     case "admin":adminSheet();break;
     case "seed":seedAll();break;
     case "seed-force":{if(!confirm("بيستبدل بيانات الطلعة والقوائم (الأغراض والسيارات والمهام والفعاليات) بالنسخة الأصلية، وأي مسؤوليات انسجلت عليها بتنمسح. متأكد؟"))break;try{await db.doc("tripinfo/"+(S.tid||"t1")).set({...SEED.info,createdAt:(S.info&&S.info.createdAt)||Date.now()});await seedSub();toast("تم التحديث")}catch(e){toast("ما انحفظ: "+((e&&e.message)||e),20000)}}break;
+    case "toggle-sort":S.sortOn[el.dataset.k]=!S.sortOn[el.dataset.k];paint();break;
+    case "ord":moveOrder(el.dataset.k,id,el.dataset.d);break;
+    case "ev-bytime":{const ws=S.events.filter(x=>typeof x.o==="number").map(x=>({op:"update",coll:base()+"/events",id:x.id,data:{o:null}}));if(ws.length)await w(()=>db.batch(ws));toast("انرتبت حسب الوقت")}break;
     case "add-mem":memAddSheet(el.dataset.sx,Number(el.dataset.gi));break;
     case "cal-event":calSheet(id);break;
     case "seed-sub":{if(S.items.length||S.rides.length){toast("الأغراض موجودة");break}try{await seedSub();toast("تم تحميل الأغراض والسيارات")}catch(e){toast("ما انحفظ: "+((e&&e.message)||e),20000)}}break;
