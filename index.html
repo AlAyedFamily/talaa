@@ -450,7 +450,7 @@ function itemRow(x){
   const mine=S.me&&x.who===S.me;
   const sub=[x.qty,x.note,x.cost?num(parseFloat(x.cost)||0)+" ر.س":""].filter(Boolean).join(" · ");
   const who=x.who?`<span class="chip ${mine?"me":""}">${esc(x.who)}${mine?`<button type="button" data-act="unclaim" data-id="${esc(x.id)}" aria-label="شيل مسؤوليتي">×</button>`:""}</span>`
-    :`<button class="btn small" type="button" data-act="claim" data-id="${esc(x.id)}">أنا عليّ</button>`;
+    :`<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn small" type="button" data-act="claim" data-id="${esc(x.id)}">أنا عليّ</button><button class="btn ghost small" type="button" data-act="claim-for" data-id="${esc(x.id)}">باسم غيري</button></span>`;
   return `<div class="row ${x.done?"done":""}" data-act="edit-item" data-id="${esc(x.id)}">
     <button class="tick" type="button" data-act="done" data-id="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="تم تجهيزه" ${x.who?"":"disabled"}>${CHECK}</button>
     <div class="main"><div class="nm">${esc(x.name)}</div>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>${who}</div>`;
@@ -483,9 +483,11 @@ function viewRides(){
     const inThis=S.me&&riders.some(r=>r.name===S.me);
     h+=`<div class="car">${S.sortOn.rides?ordBtns("rides",c.id,ci,cars.length):""}<div class="car-h"><b>${esc(c.car||"سيارة")}</b><span class="chip ${c.going?"ok":""}">${c.going?CHECK+"ذهاب مؤكد":"ما تأكد"}</span></div>
       <div class="meta">${c.driver?"السائق: "+esc(c.driver):"بدون سائق للحين"}${c.depart?" · انطلاق "+esc(c.depart):""}${c.back?" · رجوع "+esc(c.back):""}${seats?` · ${num(riders.length)} من ${num(seats)} مقاعد`:""}</div>
-      ${riders.length?`<div class="chips">${riders.map(r=>`<span class="chip ${r.name===S.me?"me":""}">${esc(r.name)}${(r.name===S.me||S.canEdit)?`<button type="button" data-act="unride" data-id="${esc(r.id)}" aria-label="شيل ${esc(r.name)}">×</button>`:""}</span>`).join("")}</div>`:""}
+      <div class="meta" style="margin-top:10px">من فيها:</div>
+      <div class="chips" style="margin-top:6px">${c.driver?`<span class="chip gold">السائق: ${esc(c.driver)}</span>`:""}${riders.map(r=>`<span class="chip ${r.name===S.me?"me":""}">${esc(r.name)}${(r.name===S.me||r.by===S.me||S.canEdit)?`<button type="button" data-act="unride" data-id="${esc(r.id)}" aria-label="شيل ${esc(r.name)}">×</button>`:""}</span>`).join("")}${(!c.driver&&!riders.length)?'<span style="color:var(--muted);font-size:.88rem">ما أحد للحين</span>':""}</div>
       <div class="acts">${!c.driver?`<button class="btn small" type="button" data-act="drive" data-id="${esc(c.id)}">أنا السواق</button>`:""}
         ${c.driver&&!inThis?`<button class="btn small" type="button" data-act="ride" data-id="${esc(c.id)}" ${full?"disabled":""}>${full?"المقاعد مليانة":"اركب معهم"}</button>`:""}
+        ${c.driver?`<button class="btn ghost small" type="button" data-act="ride-for" data-id="${esc(c.id)}" ${full?"disabled":""}>باسم غيري</button>`:""}
         <button class="btn ghost small" type="button" data-act="edit-ride" data-id="${esc(c.id)}">تعديل</button></div></div>`;
   }
   return h;
@@ -516,7 +518,7 @@ const sortedEvents=()=>{
 const ridesSorted=()=>S.rides.slice().sort((a,b)=>(a.o??a.createdAt??0)-(b.o??b.createdAt??0));
 function ordBtns(k,id,i,n){
   const b=(d,t,cls)=>`<button class="btn ${cls} small" type="button" data-act="ord" data-k="${k}" data-id="${esc(id)}" data-d="${d}" ${(d==="down"?i===n-1:i===0)?"disabled":""}>${t}</button>`;
-  return `<div class="chips" style="margin-bottom:10px">${b("up","▲ فوق","")}${b("down","▼ تحت","")}${b("top","⤒ الأول","ghost")}</div>`;
+  return `<div class="chips" style="margin-bottom:10px">${b("up","▲ فوق","")}${b("down","▼ تحت","")}</div>`;
 }
 async function moveOrder(k,id,d){
   const list=k==="events"?sortedEvents():ridesSorted();
@@ -587,7 +589,7 @@ function itemSheet(id,presetCat){
     <div class="two"><div><label for="f_qty">الكمية</label><input id="f_qty" maxlength="30" value="${esc(it.qty)}" placeholder="مثلاً: ٢ كرتون"></div>
     <div><label for="f_cost">التكلفة (ر.س)</label><input id="f_cost" inputmode="decimal" value="${esc(it.cost)}"></div></div>
     <label for="f_cat">القسم</label><select id="f_cat">${opts}</select>
-    <label for="f_who">المسؤول</label><div class="inline"><input id="f_who" maxlength="30" value="${esc(it.who)}" placeholder="اسم اللي بيجيبها"><button class="btn ghost small" type="button" id="f_me">أنا</button></div>
+    <label for="f_who">المسؤول</label><div class="inline"><input id="f_who" maxlength="30" list="rosterNames" autocomplete="off" value="${esc(it.who)}" placeholder="اسم اللي بيجيبها">${nameList()}<button class="btn ghost small" type="button" id="f_me">أنا</button></div>
     <label for="f_note">ملاحظة أو المصدر</label><input id="f_note" maxlength="80" value="${esc(it.note)}" placeholder="من البيت؟ من السوق؟">
     <div class="actions"><button class="btn" type="submit">حفظ</button>${id?'<button class="btn danger" type="button" id="f_del">حذف</button>':""}</div></form>`,b=>{
     $("#f_me").onclick=()=>needName(()=>{$("#f_who").value=S.me});
@@ -768,6 +770,29 @@ function calSheet(id){
     <p class="hint" style="margin-top:12px;font-size:.8rem;color:var(--muted)">للآيفون: بينزل ملف، افتحه واضغط «إضافة» وتنضاف الفعالية لتقويمك.</p>`);
 }
 
+/* ---------- register on behalf of someone else ---------- */
+function rosterNames(){
+  const names=[...parseRoster(S.info.rosterW,"w"),...parseRoster(S.info.rosterM,"m")].flatMap(g=>g.members).map(m=>(S.rsvpD[m.id]&&S.rsvpD[m.id].label)||m.name);
+  S.guests.forEach(g=>names.push(g.name));
+  return [...new Set(names.filter(Boolean))];
+}
+const nameList=()=>`<datalist id="rosterNames">${rosterNames().map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
+function rideForSheet(id){
+  const c=S.rides.find(x=>x.id===id);if(!c)return;
+  openSheet("ركّب شخص ثاني",`<form class="form" id="rfForm"><p><b>${esc(c.car||"سيارة")}</b></p><label for="rf_name">اسم الشخص</label><input id="rf_name" list="rosterNames" required maxlength="30" autocomplete="off" placeholder="اكتب الاسم أو اختر من القائمة">${nameList()}<p class="hint">مفيد للصغار ولمن ما عنده جوال. لو كان راكب في سيارة ثانية بينتقل لهذي.</p><div class="actions"><button class="btn" type="submit">حفظ</button></div></form>`,b=>{
+    b.querySelector("form").onsubmit=async ev=>{ev.preventDefault();const n=$("#rf_name").value.trim();if(!n)return;
+      if(await w(async()=>{
+        await Promise.all(S.riders.filter(r=>r.name===n).map(r=>db.doc(base()+"/riders/"+r.id).delete()));
+        await db.collection(base()+"/riders").add({ride:id,name:n,by:S.me||"",createdAt:Date.now()})}))closeSheet()};
+  });
+}
+function claimForSheet(id){
+  const it=S.items.find(x=>x.id===id);if(!it)return;
+  openSheet("سجّل باسم شخص ثاني",`<form class="form" id="cfForm"><p><b>${esc(it.name)}</b></p><label for="cf_name">اسم الشخص</label><input id="cf_name" list="rosterNames" required maxlength="30" autocomplete="off" placeholder="اكتب الاسم أو اختر من القائمة">${nameList()}<p class="hint">مفيد للصغار ولمن ما عنده جوال.</p><div class="actions"><button class="btn" type="submit">حفظ</button></div></form>`,b=>{
+    b.querySelector("form").onsubmit=async ev=>{ev.preventDefault();const n=$("#cf_name").value.trim();if(!n)return;if(await w(()=>db.doc(base()+"/items/"+id).update({who:n})))closeSheet()};
+  });
+}
+
 /* ---------- actions ---------- */
 document.addEventListener("click",async e=>{
   const el=e.target.closest("[data-act]");if(!el)return;
@@ -793,7 +818,7 @@ document.addEventListener("click",async e=>{
     case "drive":needName(()=>w(()=>db.doc(base()+"/rides/"+id).update({driver:S.me,going:true})));break;
     case "ride":needName(()=>w(async()=>{
       await Promise.all(S.riders.filter(r=>r.name===S.me).map(r=>db.doc(base()+"/riders/"+r.id).delete()));
-      await db.collection(base()+"/riders").add({ride:id,name:S.me,createdAt:Date.now()})}));break;
+      await db.collection(base()+"/riders").add({ride:id,name:S.me,by:S.me,createdAt:Date.now()})}));break;
     case "unride":w(()=>db.doc(base()+"/riders/"+id).delete());break;
     case "role":needName(()=>w(()=>db.collection(base()+"/vol").add({role:el.dataset.role,name:S.me,createdAt:Date.now()})));break;
     case "unrole":w(()=>db.doc(base()+"/vol/"+id).delete());break;
@@ -804,6 +829,8 @@ document.addEventListener("click",async e=>{
     case "admin":adminSheet();break;
     case "seed":seedAll();break;
     case "seed-force":{if(!confirm("بيستبدل بيانات الطلعة والقوائم (الأغراض والسيارات والمهام والفعاليات) بالنسخة الأصلية، وأي مسؤوليات انسجلت عليها بتنمسح. متأكد؟"))break;try{await db.doc("tripinfo/"+(S.tid||"t1")).set({...SEED.info,createdAt:(S.info&&S.info.createdAt)||Date.now()});await seedSub();toast("تم التحديث")}catch(e){toast("ما انحفظ: "+((e&&e.message)||e),20000)}}break;
+    case "ride-for":rideForSheet(id);break;
+    case "claim-for":claimForSheet(id);break;
     case "toggle-sort":S.sortOn[el.dataset.k]=!S.sortOn[el.dataset.k];paint();break;
     case "ord":moveOrder(el.dataset.k,id,el.dataset.d);break;
     case "ev-bytime":{const ws=S.events.filter(x=>typeof x.o==="number").map(x=>({op:"update",coll:base()+"/events",id:x.id,data:{o:null}}));if(ws.length)await w(()=>db.batch(ws));toast("انرتبت حسب الوقت")}break;
