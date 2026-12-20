@@ -499,8 +499,8 @@ function viewRoles(){
   if(!roles.length)h+='<p class="empty">ما فيه مهام. المنظمة تقدر تضيفها من «عدّل بيانات الطلعة».</p>';
   for(const r of roles){
     const vs=S.vols.filter(v=>v.role===r);const mine=S.me&&vs.some(v=>v.name===S.me);
-    h+=`<div class="role"><div class="role-h"><b>${esc(r)}</b>${mine?"":`<button class="btn small" type="button" data-act="role" data-role="${esc(r)}">أنا أبغى</button>`}</div>
-      <div class="chips">${vs.length?vs.map(v=>`<span class="chip ${v.name===S.me?"me":""}">${esc(v.name)}${(v.name===S.me||S.canEdit)?`<button type="button" data-act="unrole" data-id="${esc(v.id)}" aria-label="شيل ${esc(v.name)}">×</button>`:""}</span>`).join(""):'<span style="color:var(--muted);font-size:.88rem">ما أحد للحين</span>'}</div></div>`;
+    h+=`<div class="role"><div class="role-h"><b>${esc(r)}</b><span style="display:flex;gap:6px;flex-wrap:wrap">${mine?"":`<button class="btn small" type="button" data-act="role" data-role="${esc(r)}">أنا أبغى</button>`}<button class="btn ghost small" type="button" data-act="role-for" data-role="${esc(r)}">باسم غيري</button></span></div>
+      <div class="chips">${vs.length?vs.map(v=>`<span class="chip ${v.name===S.me?"me":""}">${esc(v.name)}${(v.name===S.me||v.by===S.me||S.canEdit)?`<button type="button" data-act="unrole" data-id="${esc(v.id)}" aria-label="شيل ${esc(v.name)}">×</button>`:""}</span>`).join(""):'<span style="color:var(--muted);font-size:.88rem">ما أحد للحين</span>'}</div></div>`;
   }
   return h;
 }
@@ -786,6 +786,13 @@ function rideForSheet(id){
         await db.collection(base()+"/riders").add({ride:id,name:n,by:S.me||"",createdAt:Date.now()})}))closeSheet()};
   });
 }
+function roleForSheet(role){
+  openSheet("أضف شخص للمهمة",`<form class="form" id="roForm"><p><b>${esc(role)}</b></p><label for="ro_name">اسم الشخص</label><input id="ro_name" list="rosterNames" required maxlength="30" autocomplete="off" placeholder="اكتب الاسم أو اختر من القائمة">${nameList()}<p class="hint">مفيد للصغار ولمن ما عنده جوال.</p><div class="actions"><button class="btn" type="submit">حفظ</button></div></form>`,b=>{
+    b.querySelector("form").onsubmit=async ev=>{ev.preventDefault();const n=$("#ro_name").value.trim();if(!n)return;
+      if(S.vols.some(v=>v.role===role&&v.name===n)){toast("الاسم موجود بالفعل في هالمهمة");return}
+      if(await w(()=>db.collection(base()+"/vol").add({role:role,name:n,by:S.me||"",createdAt:Date.now()})))closeSheet()};
+  });
+}
 function claimForSheet(id){
   const it=S.items.find(x=>x.id===id);if(!it)return;
   openSheet("سجّل باسم شخص ثاني",`<form class="form" id="cfForm"><p><b>${esc(it.name)}</b></p><label for="cf_name">اسم الشخص</label><input id="cf_name" list="rosterNames" required maxlength="30" autocomplete="off" placeholder="اكتب الاسم أو اختر من القائمة">${nameList()}<p class="hint">مفيد للصغار ولمن ما عنده جوال.</p><div class="actions"><button class="btn" type="submit">حفظ</button></div></form>`,b=>{
@@ -820,7 +827,7 @@ document.addEventListener("click",async e=>{
       await Promise.all(S.riders.filter(r=>r.name===S.me).map(r=>db.doc(base()+"/riders/"+r.id).delete()));
       await db.collection(base()+"/riders").add({ride:id,name:S.me,by:S.me,createdAt:Date.now()})}));break;
     case "unride":w(()=>db.doc(base()+"/riders/"+id).delete());break;
-    case "role":needName(()=>w(()=>db.collection(base()+"/vol").add({role:el.dataset.role,name:S.me,createdAt:Date.now()})));break;
+    case "role":needName(()=>w(()=>db.collection(base()+"/vol").add({role:el.dataset.role,name:S.me,by:S.me,createdAt:Date.now()})));break;
     case "unrole":w(()=>db.doc(base()+"/vol/"+id).delete());break;
     case "add-event":eventSheet(null);break;
     case "edit-event":eventSheet(id);break;
@@ -830,6 +837,7 @@ document.addEventListener("click",async e=>{
     case "seed":seedAll();break;
     case "seed-force":{if(!confirm("بيستبدل بيانات الطلعة والقوائم (الأغراض والسيارات والمهام والفعاليات) بالنسخة الأصلية، وأي مسؤوليات انسجلت عليها بتنمسح. متأكد؟"))break;try{await db.doc("tripinfo/"+(S.tid||"t1")).set({...SEED.info,createdAt:(S.info&&S.info.createdAt)||Date.now()});await seedSub();toast("تم التحديث")}catch(e){toast("ما انحفظ: "+((e&&e.message)||e),20000)}}break;
     case "ride-for":rideForSheet(id);break;
+    case "role-for":roleForSheet(el.dataset.role);break;
     case "claim-for":claimForSheet(id);break;
     case "toggle-sort":S.sortOn[el.dataset.k]=!S.sortOn[el.dataset.k];paint();break;
     case "ord":moveOrder(el.dataset.k,id,el.dataset.d);break;
