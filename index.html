@@ -422,7 +422,7 @@ function viewHome(){
   const evs=sortedEvents();
   h+=`<div class="card"><h2>البرنامج</h2>${evs.length?`<div class="rows">${evs.slice(0,4).map(e=>`<div class="mem"><span class="chip gold">${esc(evTime(e)||"بدون وقت")}</span><div class="main"><div class="nm">${esc(e.title)}</div>${e.host?`<div class="sub">يقدمها ${esc(e.host)}</div>`:""}</div></div>`).join("")}</div>`:'<p style="color:var(--muted)">ما فيه فعاليات للحين.</p>'}<p style="margin-top:12px"><button class="btn ghost small" data-act="tab" data-tab="events" type="button">${evs.length>4?"كل الفعاليات ("+num(evs.length)+")":"افتح الفعاليات"}</button></p></div>`;
   if((i.infra||[]).length)h+=`<div class="card"><h2>الموقع وش فيه</h2><div class="chips">${i.infra.map(f=>`<span class="chip ${f.ok?"ok":"bad"}">${f.ok?CHECK:CROSS}${esc(f.t)}${f.ok?"":" (غير متوفر)"}</span>`).join("")}</div></div>`;
-  if(S.canEdit)h+=`<div class="card"><h2>إدارة الطلعة</h2><div class="chips"><button class="btn small" data-act="edit-trip" type="button">عدّل بيانات الطلعة</button><button class="btn ghost small" data-act="new-trip" type="button">طلعة جديدة</button>${(S.items.length||S.rides.length)?"":'<button class="btn small" data-act="seed-sub" type="button">حمّل الأغراض والسيارات</button>'}<button class="btn ghost small" data-act="seed-force" type="button">حدّث من الملف الأصلي</button></div><p style="color:var(--muted);font-size:.85rem;margin-top:10px">الطلعة الجديدة تنسخ القوائم (الأغراض والحضور والمهام) وتفضّيها من المسؤولين.</p></div>`;
+  if(S.canEdit)h+=`<div class="card"><h2>إدارة الطلعة</h2><div class="chips"><button class="btn small" data-act="edit-trip" type="button">عدّل بيانات الطلعة</button><button class="btn ghost small" data-act="new-trip" type="button">طلعة جديدة</button>${(S.items.length||S.rides.length)?"":'<button class="btn small" data-act="seed-sub" type="button">حمّل الأغراض والسيارات</button>'}</div><p style="color:var(--muted);font-size:.85rem;margin-top:10px">الطلعة الجديدة تنسخ القوائم (الأغراض والحضور والمهام) وتفضّيها من المسؤولين.</p></div>`;
   if(!S.canEdit)h+='<p style="text-align:center;margin-top:18px"><button class="btn ghost small" data-act="admin" type="button">دخول المنظمة</button></p>';
   return h;
 }
@@ -464,13 +464,13 @@ function viewRsvp(){
   const nt=m=>S.rsvpD[m.id]?.note??m.note;
   const cnt=gs=>{const m=gs.flatMap(g=>g.members);return[m.filter(x=>S.rsvp[x.id]===true).length,m.length]};
   const [gw,tw]=cnt(groupsW),[gm,tm]=cnt(groupsM);
-  const block=(title,gs,g,t)=>!gs.length?"":`<h2 class="sec-h" style="margin-top:22px">${title} <small style="color:var(--muted);font-weight:500;font-size:.85rem">${num(g)} من ${num(t)} حاضرين</small></h2>`+gs.map(grp=>`<div class="grp">${grp.g?`<h3>${esc(grp.g)}</h3>`:""}<div class="rows">${grp.members.map(m=>`<div class="mem"><div class="main"><div class="nm">${esc(nm(m))}</div>${nt(m)?`<div class="sub">${esc(nt(m))}</div>`:""}</div>
+  const block=(title,gs,g,t,sx)=>!gs.length?"":`<h2 class="sec-h" style="margin-top:22px">${title} <small style="color:var(--muted);font-weight:500;font-size:.85rem">${num(g)} من ${num(t)} حاضرين</small></h2>`+gs.map((grp,gi)=>`<div class="grp"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${esc(grp.g||"")}<button class="btn ghost small" type="button" data-act="add-mem" data-sx="${sx}" data-gi="${gi}">+ أضف فرد</button></h3><div class="rows">${grp.members.map(m=>`<div class="mem"><div class="main"><div class="nm">${esc(nm(m))}</div>${nt(m)?`<div class="sub">${esc(nt(m))}</div>`:""}</div>
     <button class="pen" type="button" data-act="edit-mem" data-id="${m.id}" aria-label="تعديل ${esc(nm(m))}">${PEN}</button>
     <div class="seg"><button class="y" type="button" data-act="rsvp" data-v="1" data-id="${m.id}" aria-pressed="${S.rsvp[m.id]===true}" aria-label="${esc(nm(m))} حاضر/ة">${CHECK}</button><button class="n" type="button" data-act="rsvp" data-v="0" data-id="${m.id}" aria-pressed="${S.rsvp[m.id]===false}" aria-label="${esc(nm(m))} ما يقدر/تقدر">${CROSS}</button></div></div>`).join("")}</div></div>`).join("");
   const gs=S.guests.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   const guests=`<h2 class="sec-h" style="margin-top:22px">ضيوف وأصدقاء وإضافات <small style="color:var(--muted);font-weight:500;font-size:.85rem">${num(gs.length)} حاضرين</small></h2>`+(gs.length?`<div class="rows">${gs.map(x=>`<div class="mem click" data-act="edit-guest" data-id="${esc(x.id)}"><div class="main"><div class="nm">${esc(x.name)}</div>${x.note?`<div class="sub">${esc(x.note)}</div>`:""}</div><span class="chip">${esc(KIND[x.kind]||"ضيف/ة")}</span><span class="pen" aria-hidden="true">${PEN}</span></div>`).join("")}</div>`:'<div class="rows"><p class="none">ما أحد مضاف للحين.</p></div>');
   return `<div class="card"><h2>مين بيحضر؟</h2><p style="color:var(--muted);font-size:.92rem">علّم على اسمك واسم اللي معك. اضغط مرة ثانية على نفس الزر عشان تمسح الاختيار، وقلم التعديل يغيّر الاسم أو الملاحظة.</p>
-    <p style="margin-top:12px"><button class="btn" data-act="add-guest" type="button">أضف حاضر مو في القائمة</button></p><p style="color:var(--muted);font-size:.85rem;margin-top:8px">للصديقات والأصدقاء والضيوف، أو لأي أحد من العائلة ناسينه.</p></div>`+block("النساء",groupsW,gw,tw)+block("الرجال",groupsM,gm,tm)+guests;
+    <p style="margin-top:12px"><button class="btn" data-act="add-guest" type="button">أضف حاضر مو في القائمة</button></p><p style="color:var(--muted);font-size:.85rem;margin-top:8px">للصديقات والأصدقاء والضيوف، أو لأي أحد من العائلة ناسينه.</p></div>`+block("النساء",groupsW,gw,tw,"w")+block("الرجال",groupsM,gm,tm,"m")+guests;
 }
 
 function viewRides(){
@@ -517,7 +517,7 @@ function viewEvents(){
     ${e.place?`<div class="sub">المكان: ${esc(e.place)}</div>`:""}
     <div class="sub">${e.host?"يقدمها: "+esc(e.host):"ما أحد يقدمها للحين"}</div>
     ${e.desc?`<p class="ev-d">${esc(e.desc)}</p>`:""}
-    ${e.host?"":`<button class="btn small" type="button" data-act="host-event" data-id="${esc(e.id)}" style="margin-top:8px">أنا أقدمها</button>`}</div></div>`).join("");
+    ${e.host?"":`<button class="btn small" type="button" data-act="host-event" data-id="${esc(e.id)}" style="margin-top:8px">أنا أقدمها</button>`}<div style="margin-top:8px"><button class="btn ghost small" type="button" data-act="cal-event" data-id="${esc(e.id)}">أضف للتقويم</button></div></div></div>`).join("");
   return h;
 }
 function eventSheet(id){
@@ -685,6 +685,72 @@ function guestSheet(id){
   });
 }
 
+/* ---------- add member to roster ---------- */
+function insertInGroup(text,gi,line){
+  const L=(text||"").split("\n");
+  const hs=[];L.forEach((l,i)=>{if(l.trim().startsWith("#"))hs.push(i)});
+  const first=L.findIndex(l=>l.trim());
+  const off=first>=0&&L[first].trim().startsWith("#")?0:1;
+  if(!hs.length){L.push(line);return L.join("\n")}
+  let end;
+  if(gi<off)end=hs[0];else{const k=gi-off;end=k+1<hs.length?hs[k+1]:L.length}
+  while(end>0&&!L[end-1].trim())end--;
+  L.splice(end,0,line);return L.join("\n");
+}
+function memAddSheet(sx,gi){
+  const key=sx==="w"?"rosterW":"rosterM";
+  const g=parseRoster(S.info[key],sx)[gi];if(!g)return;
+  openSheet("أضف فرد: "+(g.g||"القائمة"),`<form class="form" id="addMemForm"><label for="am_name">الاسم</label><input id="am_name" required maxlength="40" placeholder="الاسم"><label for="am_note">ملاحظة (اختياري)</label><input id="am_note" maxlength="60" placeholder="مثلاً: خريجة 2027 🎁"><div class="actions"><button class="btn" type="submit">إضافة</button></div></form>`,b=>{
+    b.querySelector("form").onsubmit=async ev=>{ev.preventDefault();
+      const name=$("#am_name").value.replace(/[|\n]/g," ").replace(/^#+\s*/,"").trim();
+      const note=$("#am_note").value.replace(/[|\n]/g," ").trim();
+      if(!name)return;
+      const cur=parseRoster(S.info[key],sx)[gi];if(!cur)return;
+      if(cur.members.some(m=>m.name===name||(S.rsvpD[m.id]&&S.rsvpD[m.id].label===name))){toast("الاسم موجود بالفعل في هالقائمة");return}
+      const text=insertInGroup(S.info[key],gi,name+(note?" | "+note:""));
+      if(await w(()=>db.doc("tripinfo/"+S.tid).update({[key]:text}))){closeSheet();toast("انضاف "+name)}};
+  });
+}
+
+/* ---------- add event to calendar ---------- */
+function evRange(e){
+  const iso=S.info&&S.info.dateISO;if(!iso)return null;
+  const [Y,M,D]=iso.split("-").map(Number);if(!Y)return null;
+  const base=Date.UTC(Y,M-1,D);
+  if(!e.time)return{allDay:true,s:base,e:base+864e5};
+  const s=tKey(e.time);let en=e.endTime?tKey(e.endTime):s+60;if(en<=s)en+=1440;
+  return{allDay:false,s:base+s*6e4,e:base+en*6e4};
+}
+const fL=ms=>new Date(ms).toISOString().replace(/[-:]/g,"").slice(0,15);
+const fD=ms=>new Date(ms).toISOString().slice(0,10).replace(/-/g,"");
+const fU=ms=>fL(ms-3*36e5)+"Z";
+const icsEsc=s=>String(s||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+function calLinks(e){
+  const r=evRange(e);if(!r)return null;
+  const i=S.info||{};
+  const loc=[e.place,i.place,i.district,i.city].filter(Boolean).join("، ");
+  const det=[e.desc,e.host?"يقدمها: "+e.host:"",i.title||"",isHttps(i.mapUrl)?i.mapUrl:""].filter(Boolean).join("\n");
+  const dates=r.allDay?fD(r.s)+"/"+fD(r.e):fL(r.s)+"/"+fL(r.e);
+  const google="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(e.title)+"&dates="+dates+"&ctz=Asia%2FRiyadh&details="+encodeURIComponent(det)+"&location="+encodeURIComponent(loc);
+  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//talaa//AR","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
+    "UID:"+e.id+"-"+(S.tid||"t")+"@talaa","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z",
+    r.allDay?"DTSTART;VALUE=DATE:"+fD(r.s):"DTSTART:"+fU(r.s),
+    r.allDay?"DTEND;VALUE=DATE:"+fD(r.e):"DTEND:"+fU(r.e),
+    "SUMMARY:"+icsEsc(e.title),"LOCATION:"+icsEsc(loc),"DESCRIPTION:"+icsEsc(det)];
+  if(!r.allDay)L.push("BEGIN:VALARM","TRIGGER:-PT30M","ACTION:DISPLAY","DESCRIPTION:"+icsEsc(e.title),"END:VALARM");
+  L.push("END:VEVENT","END:VCALENDAR");
+  return{google,ics:L.join("\r\n"),apple:"data:text/calendar;charset=utf-8,"+encodeURIComponent(L.join("\r\n"))};
+}
+function calSheet(id){
+  const e=S.events.find(x=>x.id===id);if(!e)return;
+  const c=calLinks(e);if(!c){toast("ما فيه تاريخ للطلعة");return}
+  openSheet("أضف للتقويم",`<p style="margin-bottom:14px"><b>${esc(e.title)}</b><span style="color:var(--muted)"> · ${esc(evTime(e)||"طوال اليوم")}</span></p>
+    <div style="display:flex;flex-direction:column;gap:10px">
+    <a class="btn" style="text-decoration:none" href="${esc(c.google)}" target="_blank" rel="noopener">تقويم قوقل</a>
+    <a class="btn ghost" style="text-decoration:none" href="${esc(c.apple)}" download="talaa-event.ics">تقويم الآيفون (Apple)</a></div>
+    <p class="hint" style="margin-top:12px;font-size:.8rem;color:var(--muted)">للآيفون: بينزل ملف، افتحه واضغط «إضافة» وتنضاف الفعالية لتقويمك.</p>`);
+}
+
 /* ---------- actions ---------- */
 document.addEventListener("click",async e=>{
   const el=e.target.closest("[data-act]");if(!el)return;
@@ -721,6 +787,8 @@ document.addEventListener("click",async e=>{
     case "admin":adminSheet();break;
     case "seed":seedAll();break;
     case "seed-force":{if(!confirm("بيستبدل بيانات الطلعة والقوائم (الأغراض والسيارات والمهام والفعاليات) بالنسخة الأصلية، وأي مسؤوليات انسجلت عليها بتنمسح. متأكد؟"))break;try{await db.doc("tripinfo/"+(S.tid||"t1")).set({...SEED.info,createdAt:(S.info&&S.info.createdAt)||Date.now()});await seedSub();toast("تم التحديث")}catch(e){toast("ما انحفظ: "+((e&&e.message)||e),20000)}}break;
+    case "add-mem":memAddSheet(el.dataset.sx,Number(el.dataset.gi));break;
+    case "cal-event":calSheet(id);break;
     case "seed-sub":{if(S.items.length||S.rides.length){toast("الأغراض موجودة");break}try{await seedSub();toast("تم تحميل الأغراض والسيارات")}catch(e){toast("ما انحفظ: "+((e&&e.message)||e),20000)}}break;
     case "new-trip":tripSheet(true);break;
   }
